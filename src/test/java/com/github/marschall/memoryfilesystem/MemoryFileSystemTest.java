@@ -284,8 +284,10 @@ class MemoryFileSystemTest {
     ByteBuffer d = ByteBuffer.wrap(new byte[]{'d'});
 
     try (FileChannel channel = FileChannel.open(path, APPEND)) {
+      channel.position(0L);
       long written = channel.write(new ByteBuffer[]{a, b, c, d}, 1, 2);
       assertEquals(2L, written, "byte written");
+      assertEquals(3L, channel.position(), "position after appending");
     }
     assertThat(path).hasContent("zbc");
   }

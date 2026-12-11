@@ -69,8 +69,8 @@ final class AppendingBlockChannel extends BlockChannel {
         // next buffer so we use the method that returns a long
         long written = this.memoryContents.writeAtEnd(srcs[offset + i], Long.MAX_VALUE - totalWritten);
         if (written != -1) {
-          // we could read data, update position and total counter
-          this.position += written;
+          // A gathering append advances from the end of the file, not the previous position.
+          this.position = this.memoryContents.size();
           totalWritten += written;
         } else if (i == 0) {
           // we could not read and it was the first try a reading
