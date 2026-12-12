@@ -136,7 +136,7 @@ class MemoryFile extends MemoryEntry implements MemoryContents {
     }
 
     if (append) {
-      return this.newAppendingChannel(readable, deleteOnClose, path);
+      return this.newAppendingChannel(deleteOnClose, path);
     } else {
       if (writable) {
         if (truncate) {
@@ -187,16 +187,11 @@ class MemoryFile extends MemoryEntry implements MemoryContents {
     }
   }
 
-  BlockChannel newAppendingChannel(boolean readable, boolean deleteOnClose, Path path) throws IOException {
+  BlockChannel newAppendingChannel(boolean deleteOnClose, Path path) throws IOException {
     try (AutoRelease lock = this.writeLock()) {
       this.incrementOpenCount(path);
-      PermissionChecker permissionChecker;
-      if (readable) {
-        permissionChecker = () -> this.checkAccess(AccessMode.READ, AccessMode.WRITE);
-      } else {
-        permissionChecker = () -> this.checkAccess(AccessMode.WRITE);
-      }
-      return new AppendingBlockChannel(this, readable, deleteOnClose, path, permissionChecker);
+      PermissionChecker permissionChecker = () -> this.checkAccess(AccessMode.WRITE);
+      return new AppendingBlockChannel(this, deleteOnClose, path, permissionChecker);
     }
   }
 

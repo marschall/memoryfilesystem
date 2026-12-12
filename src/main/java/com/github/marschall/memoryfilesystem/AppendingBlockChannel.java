@@ -13,8 +13,9 @@ import com.github.marschall.memoryfilesystem.OneTimePermissionChecker.Permission
 
 final class AppendingBlockChannel extends BlockChannel {
 
-  AppendingBlockChannel(MemoryContents memoryContents, boolean readable, boolean deleteOnClose, Path path, PermissionChecker permissionChecker) {
-    super(memoryContents, readable, deleteOnClose, path, permissionChecker);
+  AppendingBlockChannel(MemoryContents memoryContents, boolean deleteOnClose, Path path, PermissionChecker permissionChecker) {
+    super(memoryContents, false, deleteOnClose, path, permissionChecker);
+    this.position = memoryContents.size();
   }
 
   @Override
@@ -24,7 +25,15 @@ final class AppendingBlockChannel extends BlockChannel {
     this.permissionChecker.checkPermission();
   }
 
-  //TODO override position(long)?
+  @Override
+  public FileChannel position(long newPosition) throws IOException {
+    if (newPosition < 0L) {
+      throw new IllegalArgumentException("only a non-negative values are allowed, " + newPosition + " is invalid");
+    }
+    this.closedCheck();
+    // ignore setting position in append mode
+    return this;
+  }
 
   @Override
   public FileChannel truncate(long size) throws IOException {
@@ -69,8 +78,8 @@ final class AppendingBlockChannel extends BlockChannel {
         // next buffer so we use the method that returns a long
         long written = this.memoryContents.writeAtEnd(srcs[offset + i], Long.MAX_VALUE - totalWritten);
         if (written != -1) {
-          // A gathering append advances from the end of the file, not the previous position.
-          this.position = this.memoryContents.size();
+          // we could write data, update position and total counter
+          this.position += written;
           totalWritten += written;
         } else if (i == 0) {
           // we could not read and it was the first try a reading

@@ -184,34 +184,11 @@ class MemoryContentsTest {
   @BufferTest
   void appendNonTruncatable(boolean direct) throws IOException {
     Path path = new MockPath();
-    SeekableByteChannel channel = this.createContents().newAppendingChannel(true, false, path);
+    SeekableByteChannel channel = this.createContents().newAppendingChannel(false, path);
 
     ByteBuffer src = this.writeTestData(channel, direct);
     channel.write(src);
     assertThrows(IOException.class, () -> channel.truncate(5L), "channel should not allow truncation");
-  }
-
-  @BufferTest
-  void appendReadable(boolean direct) throws IOException {
-    Path path = new MockPath();
-    SeekableByteChannel channel = this.createContents().newAppendingChannel(true, false, path);
-    assertEquals(0L, channel.position());
-
-    ByteBuffer src = this.allocate(1, direct);
-    for (byte data : SAMPLE_DATA) {
-      src.rewind();
-      channel.position(0L);
-      src.put(data);
-      src.rewind();
-      channel.write(src);
-
-      assertEquals(data + 1, channel.size());
-      assertEquals(data + 1, channel.position());
-    }
-
-    channel.position(0);
-    byte[] readBack = this.readBackSampleData(channel, direct);
-    assertArrayEquals(SAMPLE_DATA, readBack);
   }
 
   private byte[] readBackSampleData(SeekableByteChannel channel, boolean direct) throws IOException {
@@ -226,7 +203,7 @@ class MemoryContentsTest {
   @BufferTest
   void appendNotReadable(boolean direct) throws IOException {
     Path path = new MockPath();
-    SeekableByteChannel channel = this.createContents().newAppendingChannel(false, false, path);
+    SeekableByteChannel channel = this.createContents().newAppendingChannel(false, path);
 
     ByteBuffer testData = this.writeTestData(channel, direct);
     channel.position(0L);

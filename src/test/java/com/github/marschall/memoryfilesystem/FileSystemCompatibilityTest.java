@@ -4,6 +4,7 @@ import static com.github.marschall.memoryfilesystem.FileUtility.setContents;
 import static java.lang.annotation.ElementType.METHOD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 import static java.nio.file.StandardOpenOption.APPEND;
+import static java.nio.file.StandardOpenOption.DELETE_ON_CLOSE;
 import static java.nio.file.StandardOpenOption.READ;
 import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
 import static java.nio.file.StandardOpenOption.WRITE;
@@ -30,7 +31,6 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -130,6 +130,7 @@ class FileSystemCompatibilityTest {
 
       assertEquals(10L, channel.position());
       assertEquals(10L, channel.size());
+      assertThat(path).hasBinaryContent(new byte[] {0, 0, 0, 0, 0, 1, 2, 3, 4, 5});
     } finally {
       Files.delete(path);
     }
@@ -211,8 +212,6 @@ class FileSystemCompatibilityTest {
       Files.createDirectory(target);
     }
     Path tempFile = Files.createTempFile(target, "juint", ".txt");
-    String originalContent = "0123456789";
-    setContents(tempFile, originalContent);
 
     try {
       assertThrows(IllegalArgumentException.class, () -> Files.newByteChannel(tempFile, APPEND, TRUNCATE_EXISTING));
@@ -229,14 +228,27 @@ class FileSystemCompatibilityTest {
       Files.createDirectory(target);
     }
     Path tempFile = Files.createTempFile(target, "juint", ".txt");
-    String originalContent = "0123456789";
-    setContents(tempFile, originalContent);
 
     try {
       assertThrows(IllegalArgumentException.class, () -> Files.newByteChannel(tempFile, APPEND, READ));
     } finally {
       Files.delete(tempFile);
     }
+  }
+
+  @CompatibilityTest
+  void appendDeleteOnClose(boolean useDefault) throws IOException {
+    FileSystem fileSystem = this.getFileSystem(useDefault);
+    Path target = fileSystem.getPath("target");
+    if (!useDefault) {
+      Files.createDirectory(target);
+    }
+    Path tempFile = Files.createTempFile(target, "juint", ".txt");
+
+    try (SeekableByteChannel channel = Files.newByteChannel(tempFile, APPEND, DELETE_ON_CLOSE)) {
+      // nothing
+    }
+    assertThat(tempFile).doesNotExist();
   }
 
   @CompatibilityTest
@@ -371,7 +383,7 @@ class FileSystemCompatibilityTest {
     }
     Path originalFileName = Files.createTempFile(folder, "locked", ".txt");
     Path newFileName = folder.resolve("new_name.txt");
-    try (FileChannel channel = FileChannel.open(originalFileName, StandardOpenOption.WRITE)) {
+    try (FileChannel channel = FileChannel.open(originalFileName, WRITE)) {
       Files.move(originalFileName, newFileName);
     } finally {
       Files.deleteIfExists(originalFileName);
@@ -388,7 +400,7 @@ class FileSystemCompatibilityTest {
     }
     Path originalFileName = Files.createTempFile(folder, "locked", ".txt");
     Path newFileName = folder.resolve("new_name.txt");
-    try (FileChannel channel = FileChannel.open(originalFileName, StandardOpenOption.WRITE)) {
+    try (FileChannel channel = FileChannel.open(originalFileName, WRITE)) {
       try (FileLock lock = channel.tryLock()) {
         assertNotNull(lock);
         Files.move(originalFileName, newFileName);
@@ -396,6 +408,87 @@ class FileSystemCompatibilityTest {
     } finally {
       Files.deleteIfExists(originalFileName);
       Files.deleteIfExists(newFileName);
+    }
+  }
+
+  @CompatibilityTest
+  void channelAppendPositionTruncated(boolean useDefault) throws IOException {
+    FileSystem fileSystem = this.getFileSystem(useDefault);
+    Path folder = fileSystem.getPath("target");
+    if (!useDefault) {
+      Files.createDirectory(folder);
+    }
+    Path appendFile = Files.createTempFile(folder, "append", ".txt");
+    setContents(appendFile, "zz");
+
+    ByteBuffer a = ByteBuffer.wrap(new byte[]{'a'});
+
+    try (FileChannel channel = FileChannel.open(appendFile, APPEND)) {
+      assertEquals(2L, channel.position(), "position after opening");
+      channel.position(3L);
+      assertEquals(2L, channel.position(), "position before appending");
+      long written = channel.write(a);
+      assertEquals(1L, written, "bytes written");
+      assertEquals(3L, channel.position(), "position after appending");
+      assertEquals(3L, channel.size(), "size after appending");
+      assertThat(appendFile).hasContent("zza");
+    } finally {
+      Files.deleteIfExists(appendFile);
+    }
+  }
+
+  @CompatibilityTest
+  void channelAppend(boolean useDefault) throws IOException {
+    FileSystem fileSystem = this.getFileSystem(useDefault);
+    Path folder = fileSystem.getPath("target");
+    if (!useDefault) {
+      Files.createDirectory(folder);
+    }
+    Path appendFile = Files.createTempFile(folder, "append", ".txt");
+    setContents(appendFile, "zzzz");
+
+    ByteBuffer a = ByteBuffer.wrap(new byte[]{'a'});
+    ByteBuffer b = ByteBuffer.wrap(new byte[]{'b'});
+    ByteBuffer c = ByteBuffer.wrap(new byte[]{'c'});
+    ByteBuffer d = ByteBuffer.wrap(new byte[]{'d'});
+
+    try (FileChannel channel = FileChannel.open(appendFile, APPEND)) {
+      assertEquals(4L, channel.position(), "position after opening");
+      long written = channel.write(new ByteBuffer[]{a, b, c, d}, 1, 2);
+      assertEquals(2L, written, "bytes written");
+      assertEquals(6L, channel.position(), "position after appending");
+      assertEquals(6L, channel.size(), "size after appending");
+      assertThat(appendFile).hasContent("zzzzbc");
+    } finally {
+      Files.deleteIfExists(appendFile);
+    }
+  }
+
+  @CompatibilityTest
+  void channelAppendResetPosition(boolean useDefault) throws IOException {
+    FileSystem fileSystem = this.getFileSystem(useDefault);
+    Path folder = fileSystem.getPath("target");
+    if (!useDefault) {
+      Files.createDirectory(folder);
+    }
+    Path appendFile = Files.createTempFile(folder, "append", ".txt");
+    setContents(appendFile, "zzzz");
+
+    ByteBuffer a = ByteBuffer.wrap(new byte[]{'a'});
+    ByteBuffer b = ByteBuffer.wrap(new byte[]{'b'});
+    ByteBuffer c = ByteBuffer.wrap(new byte[]{'c'});
+    ByteBuffer d = ByteBuffer.wrap(new byte[]{'d'});
+
+    try (FileChannel channel = FileChannel.open(appendFile, APPEND)) {
+      channel.position(0L);
+      assertEquals(4L, channel.position(), "position before appending");
+      long written = channel.write(new ByteBuffer[]{a, b, c, d}, 1, 2);
+      assertEquals(2L, written, "bytes written");
+      assertEquals(6L, channel.position(), "position after appending");
+      assertEquals(6L, channel.size(), "size after appending");
+      assertThat(appendFile).hasContent("zzzzbc");
+    } finally {
+      Files.deleteIfExists(appendFile);
     }
   }
 

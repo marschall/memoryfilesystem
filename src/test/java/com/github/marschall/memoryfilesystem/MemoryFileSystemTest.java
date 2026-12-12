@@ -284,12 +284,36 @@ class MemoryFileSystemTest {
     ByteBuffer d = ByteBuffer.wrap(new byte[]{'d'});
 
     try (FileChannel channel = FileChannel.open(path, APPEND)) {
-      channel.position(0L);
+      assertEquals(1L, channel.position(), "position after opening");
       long written = channel.write(new ByteBuffer[]{a, b, c, d}, 1, 2);
-      assertEquals(2L, written, "byte written");
+      assertEquals(2L, written, "bytes written");
       assertEquals(3L, channel.position(), "position after appending");
     }
     assertThat(path).hasContent("zbc");
+  }
+
+  @Test
+  void scatteringWriteAppendResetPosition() throws IOException {
+    FileSystem fileSystem = this.extension.getFileSystem();
+
+    Path path = fileSystem.getPath("file.txt");
+
+    FileUtility.createAndSetContents(path, "zzzz");
+
+    ByteBuffer a = ByteBuffer.wrap(new byte[]{'a'});
+    ByteBuffer b = ByteBuffer.wrap(new byte[]{'b'});
+    ByteBuffer c = ByteBuffer.wrap(new byte[]{'c'});
+    ByteBuffer d = ByteBuffer.wrap(new byte[]{'d'});
+
+    try (FileChannel channel = FileChannel.open(path, APPEND)) {
+      assertEquals(4L, channel.position(), "position after opening");
+      channel.position(0L);
+      assertEquals(4L, channel.position(), "position before appending");
+      long written = channel.write(new ByteBuffer[]{a, b, c, d}, 1, 2);
+      assertEquals(2L, written, "bytes written");
+      assertEquals(6L, channel.position(), "position after appending");
+    }
+    assertThat(path).hasContent("zzzzbc");
   }
 
   @Test
