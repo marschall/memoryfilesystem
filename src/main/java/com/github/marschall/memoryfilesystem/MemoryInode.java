@@ -198,8 +198,11 @@ final class MemoryInode {
         // Since ByteBuffer objects are quite small and don't copy the contents
         // of the backing array allocating a ByteBuffer is probably cheaper.
         ByteBuffer buffer = ByteBuffer.wrap(block, startIndexInBlock, lengthInBlock);
-        writeFully(buffer, target, lengthInBlock);
-        transferred += lengthInBlock;
+        int written = writeFully(buffer, target, lengthInBlock);
+        transferred += written;
+        if (written < lengthInBlock) {
+          break;
+        }
 
         startIndexInBlock = 0;
         currentBlock += 1;
@@ -353,7 +356,12 @@ final class MemoryInode {
   private static int writeFully(ByteBuffer src, WritableByteChannel target, int toWrite) throws IOException {
     int written = 0;
     while (written < toWrite) {
-      written += target.write(src);
+      int n = target.write(src);
+      if (n == 0) {
+        // A non-blocking channel may have no space available.
+        break;
+      }
+      written += n;
     }
     return written;
   }
