@@ -55,9 +55,9 @@ class FileChannelTest {
 
     try (FileChannel source = FileChannel.open(file);
             PartialTarget target = new PartialTarget()) {
-      assertEquals(2L, source.transferTo(0L, 4L, target));
-      assertEquals(2, target.calls);
-      assertEquals(0L, source.position());
+      assertEquals(2L, source.transferTo(0L, 4L, target), "write count");
+      assertEquals(2, target.calls, "call count");
+      assertEquals(0L, source.position(), "source position");
     }
   }
 
