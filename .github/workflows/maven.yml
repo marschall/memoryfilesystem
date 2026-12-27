@@ -14,9 +14,9 @@ jobs:
         java: ['11', '17', '21', '25', 'latest']
     name: Maven toolchain build Java ${{ matrix.java }}
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up JDKs
-      uses: actions/setup-java@v6
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'zulu'
         java-version: ${{ matrix.java }}
