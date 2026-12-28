@@ -52,10 +52,9 @@ class NamedRoot extends Root {
 
 
   private boolean samePathAs(AbstractPath other) {
-    if (!(other instanceof NamedRoot)) {
+    if (!(other instanceof NamedRoot otherRoot)) {
       return false;
     }
-    NamedRoot otherRoot = (NamedRoot) other;
     //TODO safe collator key
     Collator collator = this.getMemoryFileSystem().getCollator();
     return collator.equals(Character.toString(this.letter), Character.toString(otherRoot.letter));
@@ -106,10 +105,9 @@ class NamedRoot extends Root {
     if (obj == this) {
       return true;
     }
-    if (!(obj instanceof NamedRoot)) {
+    if (!(obj instanceof NamedRoot other)) {
       return false;
     }
-    NamedRoot other = (NamedRoot) obj;
     if (!this.getFileSystem().equals(other.getFileSystem())) {
       return false;
     }

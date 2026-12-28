@@ -37,7 +37,7 @@ class MemoryFileStore extends FileStore {
     return false;
   }
 
-  // since 10
+  @Override
   public long getBlockSize() {
     this.checker.check();
     return MemoryInode.BLOCK_SIZE;

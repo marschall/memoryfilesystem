@@ -62,14 +62,11 @@ abstract class MemoryEntry {
   abstract boolean isDirectory();
 
   AutoRelease lock(LockType lockType) {
-    switch (lockType) {
-      case READ:
-        return autoRelease(this.lock.readLock());
-      case WRITE:
-        return autoRelease(this.lock.writeLock());
-      default:
-        throw new IllegalArgumentException("unknown lock type");
-    }
+    return switch (lockType) {
+      case READ -> autoRelease(this.lock.readLock());
+      case WRITE -> autoRelease(this.lock.writeLock());
+      default -> throw new IllegalArgumentException("unknown lock type");
+    };
   }
 
   void checkAccess(AccessMode... modes) throws AccessDeniedException {

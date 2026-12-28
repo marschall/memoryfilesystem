@@ -112,8 +112,7 @@ final class RelativePath extends NonEmptyPath {
     if (other.isRoot()) {
       return false;
     }
-    if (other instanceof ElementPath) {
-      ElementPath otherPath = (ElementPath) other;
+    if (other instanceof ElementPath otherPath) {
       int otherNameCount = otherPath.getNameCount();
       if (otherNameCount == 0) {
         // empty path
@@ -164,8 +163,7 @@ final class RelativePath extends NonEmptyPath {
     if (other.isAbsolute()) {
       return other;
     }
-    if (other instanceof ElementPath) {
-      ElementPath otherPath = (ElementPath) other;
+    if (other instanceof ElementPath otherPath) {
       List<String> resolvedElements = CompositeList.create(this.getNameElements().subList(0, this.getNameCount() - 1), otherPath.getNameElements());
       return createRelative(this.getMemoryFileSystem(), resolvedElements);
     } else {

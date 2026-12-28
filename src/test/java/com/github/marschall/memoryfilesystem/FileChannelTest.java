@@ -35,16 +35,15 @@ class FileChannelTest {
 
       @Override
       public int write(ByteBuffer src) {
-        switch (++this.calls) {
-          case 1:
+        return switch (++this.calls) {
+          case 1 -> {
             assertEquals(1, src.get());
             assertEquals(2, src.get());
-            return 2;
-          case 2:
-            return 0;
-          default:
-            throw new AssertionError("unexpected retry after a zero-byte write");
-        }
+            yield 2;
+          }
+          case 2 -> 0;
+          default -> throw new AssertionError("unexpected retry after a zero-byte write");
+        };
       }
 
       @Override
@@ -69,7 +68,7 @@ class FileChannelTest {
     Files.createFile(child1);
 
     FileChannel channel = FileChannel.open(child1, StandardOpenOption.READ);
-    try {
+    try (channel) {
       channel.force(true);
       assertTrue(channel.isOpen());
       assertEquals(0L, channel.position());
@@ -77,8 +76,6 @@ class FileChannelTest {
       channel.position(1L);
       assertEquals(1L, channel.position());
       assertThrows(NonWritableChannelException.class, () -> channel.lock());
-    } finally {
-      channel.close();
     }
     assertFalse(channel.isOpen());
   }

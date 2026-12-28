@@ -32,7 +32,7 @@ final class MemoryURLConnection extends URLConnection {
   // TODO headers could be UserDefinedFileAttributeView
 
   private boolean initializedHeaders = false;
-  
+
   private Map<String, List<String>> headerFields;
 
   private long size;
@@ -50,7 +50,7 @@ final class MemoryURLConnection extends URLConnection {
       throw new UnsupportedOperationException("Cannot use protocol '"
           + protocol + "' for this implementation");
     }
-    
+
     initializedHeaders = false;
   }
 
@@ -160,7 +160,7 @@ final class MemoryURLConnection extends URLConnection {
     this.initializeHeaders();
     return this.lastModified;
   }
-  
+
   @Override
   public String getContentType() {
     this.initializeHeaders();

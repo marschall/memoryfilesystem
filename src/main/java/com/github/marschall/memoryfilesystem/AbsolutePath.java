@@ -184,8 +184,7 @@ final class AbsolutePath extends NonEmptyPath {
       return false;
     }
 
-    if (other instanceof ElementPath) {
-      ElementPath otherPath = (ElementPath) other;
+    if (other instanceof ElementPath otherPath) {
       int otherNameCount = otherPath.getNameCount();
       if (otherNameCount > this.getNameCount()) {
         return false;
@@ -234,8 +233,7 @@ final class AbsolutePath extends NonEmptyPath {
     if (other.isAbsolute()) {
       return other;
     }
-    if (other instanceof ElementPath) {
-      ElementPath otherPath = (ElementPath) other;
+    if (other instanceof ElementPath otherPath) {
       List<String> resolvedElements = CompositeList.create(this.getNameElements().subList(0, this.getNameCount() - 1), otherPath.getNameElements());
       return createAbsolute(this.getMemoryFileSystem(), this.root, resolvedElements);
     } else {
@@ -271,10 +269,9 @@ final class AbsolutePath extends NonEmptyPath {
     if (obj == this) {
       return true;
     }
-    if (!(obj instanceof AbsolutePath)) {
+    if (!(obj instanceof AbsolutePath other)) {
       return false;
     }
-    AbsolutePath other = (AbsolutePath) obj;
     // takes file system key into account
     return this.root.equals(other.root)
             && this.equalElementsAs(other.getNameElements());

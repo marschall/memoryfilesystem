@@ -10,7 +10,9 @@ An in memory implementation of a [JSR-203](http://jcp.org/en/jsr/detail?id=203) 
 </dependency>
 ```
 
-Versions 2.x require Java 8+, versions 1.x require Java 7+.
+* versions 3.x require Java 1+
+* versions 2.x require Java 8+
+* versions 1.x require Java 7+
 
 ToC
 ---
@@ -107,9 +109,6 @@ No
 
 ### Does it support JDK 9?
 Yes, starting from version 0.9.2 the JAR is a [modular](https://github.com/marschall/memoryfilesystem/blob/master/src/main/java/module-info.java) JAR with the name `com.github.marschall.memoryfilesystem`. The only module required besides `java.base` is `java.annotation` which is [optional](http://openjdk.java.net/projects/jigsaw/spec/issues/#CompileTimeDependences).
-
-### Does it work with Spring?
-Yes, there is a POJO factory bean. It has been tested with Spring 3.2.4 but since it doesn't have any dependencies on Spring it should work with every ⩾ 2.x version. You can of course also use Java configuration or any other IoC container.
 
 ### Does it work with OSGi?
 Yes, it's a bundle and there's an activator that prevents class loader leaks. You should use the `MemoryFileSystemBuilder` instead of `FileSystems#newFileSystem` because `ServiceLoader` uses the thread context class loader. `MemoryFileSystemBuilder` avoids this by passing in the correct class loader.
