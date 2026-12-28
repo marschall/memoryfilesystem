@@ -10,7 +10,7 @@ An in memory implementation of a [JSR-203](http://jcp.org/en/jsr/detail?id=203) 
 </dependency>
 ```
 
-* versions 3.x require Java 1+
+* versions 3.x require Java 17+
 * versions 2.x require Java 8+
 * versions 1.x require Java 7+
 
@@ -79,6 +79,8 @@ Not Supported
 
 Version History
 ---------------
+
+Version 3 requires Java 17 and drops the POJO Spring factory bean.
 
 Version 2 requires Java 8 and supports nanosecond time resolution. Automatically set mtime, atime and ctime will have nanosecond resolution only with Java 9+.
 
@@ -150,60 +152,12 @@ It's important to know that at any given time there can only be one memory file 
 
 There are other `new` methods on `MemoryFileSystemBuilder` that allow you to create different file systems and other methods that allow you to customize the file system.
 
-### Next Steps JUnit 4
-You probably want to create a JUnit `TestRule` that sets up and tears down a file system for you. A rule can look like this
 
-```java
-final class FileSystemRule implements TestRule {
+### Next Steps JUnit 6
 
-  private FileSystem fileSystem;
+You can use [memoryfilesystem-junit-provider](https://github.com/marschall/memoryfilesystem-junit-provider) to get a `@TempDir` that is on a memory file system.
 
-  FileSystem getFileSystem() {
-    return this.fileSystem;
-  }
-
-  @Override
-  public Statement apply(final Statement base, Description description) {
-    return new Statement() {
-
-      @Override
-      public void evaluate() throws Throwable {
-        fileSystem = MemoryFileSystemBuilder.newEmpty().build();
-        try {
-          base.evaluate();
-        } finally {
-          fileSystem.close();
-        }
-      }
-
-    };
-  }
-
-}
-```
-
-and is used like this
-```java
-public class FileSystemTest {
-
-  @Rule
-  public final FileSystemRule rule = new FileSystemRule();
-
-  @Test
-  public void lockAsyncChannel() throws IOException {
-    FileSystem fileSystem = this.rule.getFileSystem();
-
-    Path path = fileSystem.getPath("sample.txt");
-    assertFalse(Files.exists(path));
-  }
-
-}
-```
-
-It's important to note that the field holding the rule must be public.
-
-### Next Steps JUnit 5
-You probably want to create a JUnit extension that sets up and tears down a file system for you. A rule can look like this
+If you have special requirements you can create a JUnit extension that sets up and tears down a file system for you. An extension can look like this
 
 ```java
 class FileSystemExtension implements BeforeEachCallback, AfterEachCallback {
@@ -249,17 +203,17 @@ class FileSystemTest {
 If you're using an IoC container for integration tests check out the section below.
 
 ### Spring
-The `com.github.marschall.memoryfilesystem.MemoryFileSystemFactoryBean` provides integration with Spring.
 
-```xml
-  <bean id="memoryFileSystemFactory"
-      class="com.github.marschall.memoryfilesystem.MemoryFileSystemFactoryBean"/>
+You can write a [Java Configuration](hhttps://docs.spring.io/spring-framework/reference/core/beans/java/basic-concepts.html) class and a `@Bean` method that uses `MemoryFileSystemBuilder` to create a new file system. Or a CDI class with a `@Produces` method that uses `MemoryFileSystemBuilder` to create a new file system. 
 
-  <bean id="memoryFileSystem" destroy-method="close"
-    factory-bean="memoryFileSystemFactory" factory-method="getObject"/>
+```java
+@Bean
+public FileSystem fileSystem() {
+  return MemoryFileSystemBuilder.newLinux()
+                                .build();
+}
+
 ```
-
-You can of course also write a [Java Configuration](http://static.springsource.org/spring/docs/4.0.x/spring-framework-reference/html/beans.html#beans-java) class and a `@Bean` method that uses `MemoryFileSystemBuilder` to create a new file system. Or a CDI class with a `@Produces` method that uses `MemoryFileSystemBuilder` to create a new file system. 
 
 By setting the "type" attribute to "windows", "linux" or "macos" you can control the semantics of the created file system.
 
@@ -282,4 +236,4 @@ The following guidelines are designed to help you write code that can easily be 
 Building
 --------
 
-The project requires that JAVA_HOME is set to a JDK 11 or a [toolchain](https://maven.apache.org/guides/mini/guide-using-toolchains.html) with version 11 is set up.
+The project requires that JAVA_HOME is set to a JDK 17 or a [toolchain](https://maven.apache.org/guides/mini/guide-using-toolchains.html) with version 17 is set up.
