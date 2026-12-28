@@ -40,8 +40,7 @@ final class MemoryFileLock extends FileLock {
     }
     if (this.isValid()) {
       FileChannel channel = this.channel();
-      if (channel instanceof BlockChannel) {
-        BlockChannel blockChannel = (BlockChannel) channel;
+      if (channel instanceof BlockChannel blockChannel) {
         blockChannel.removeLock(this);
       } else {
         throw new AssertionError("unknown channel type: " + channel);

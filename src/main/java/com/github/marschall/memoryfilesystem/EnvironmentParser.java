@@ -289,8 +289,7 @@ class EnvironmentParser {
       throw new IllegalArgumentException("value of " + key + " must not be empty");
     } else if (values.size() == 1) {
       Object singleValue = values.get(0);
-      if (singleValue instanceof String) {
-        String stringValue = (String) singleValue;
+      if (singleValue instanceof String stringValue) {
         return Collections.singletonList(stringValue);
       } else {
         throw new IllegalArgumentException(key + " must be a String but was " + singleValue.getClass());
@@ -346,8 +345,7 @@ class EnvironmentParser {
     Object property = this.env.get(MemoryFileSystemProperties.DEFAULT_NAME_SEPARATOR_PROPERTY);
     if (property == null) {
       return MemoryFileSystemProperties.DEFAULT_NAME_SEPARATOR;
-    } else if (property instanceof String) {
-      String separator = (String) property;
+    } else if (property instanceof String separator) {
       this.validateSeparator(separator);
       return separator;
     } else {

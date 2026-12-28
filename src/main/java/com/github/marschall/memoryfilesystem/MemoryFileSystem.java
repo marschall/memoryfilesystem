@@ -64,6 +64,8 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
+import jakarta.annotation.PreDestroy;
+
 class MemoryFileSystem extends FileSystem implements FileSystemContext {
 
   private static final Set<String> UNSUPPORTED_INITIAL_ATTRIBUTES;
@@ -355,8 +357,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
               throw new NoSuchFileException(path.toString());
             }
           }
-          if (storedEntry instanceof MemorySymbolicLink && followSymLinks) {
-            MemorySymbolicLink link = (MemorySymbolicLink) storedEntry;
+          if (storedEntry instanceof MemorySymbolicLink link && followSymLinks) {
             if (!encounteredSymlinks.add(link)) {
               throw new FileSystemLoopException(path.toString());
             }
@@ -476,10 +477,9 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
 
   DirectoryStream<Path> newDirectoryStream(AbstractPath abstractPath, Filter<? super Path> filter) throws IOException {
     return this.accessFileReading(abstractPath, true,  entry -> {
-      if (!(entry instanceof MemoryDirectory)) {
+      if (!(entry instanceof MemoryDirectory directory)) {
         throw new NotDirectoryException(abstractPath.toString());
       }
-      MemoryDirectory directory = (MemoryDirectory) entry;
       return directory.newDirectoryStream(abstractPath, filter);
     });
   }
@@ -579,9 +579,8 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
   private AbstractPath toRealPath(MemoryDirectory root, AbstractPath path, Set<MemorySymbolicLink> encounteredLinks, boolean followSymLinks) throws IOException {
     if (path.isRoot()) {
       return (AbstractPath) path.getRoot();
-    } else if (path instanceof ElementPath) {
+    } else if (path instanceof ElementPath elementPath) {
 
-      ElementPath elementPath = (ElementPath) path;
       List<String> nameElements = elementPath.getNameElements();
       int pathElementCount = nameElements.size();
       List<String> realPath = new ArrayList<>(pathElementCount);
@@ -596,8 +595,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
           locks.add(current.readLock());
           realPath.add(current.getOriginalName());
 
-          if (followSymLinks && current instanceof MemorySymbolicLink) {
-            MemorySymbolicLink link = (MemorySymbolicLink) current;
+          if (followSymLinks && current instanceof MemorySymbolicLink link) {
             if (!encounteredLinks.add(link)) {
               throw new FileSystemLoopException(path.toString());
             }
@@ -638,7 +636,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
 
   boolean isDirectory(AbstractPath path) {
     try {
-      return this.accessFileReading(path, false, entry -> entry.isDirectory());
+      return this.accessFileReading(path, false, MemoryEntry::isDirectory);
     } catch (IOException e) {
       // use for URI and URL construction, we do not want to throw in case of non-existing files
       return false;
@@ -792,11 +790,10 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
       try (AutoRelease lock = root.lock(lockType)) {
         return callback.value(root);
       }
-    } else if (path instanceof ElementPath) {
+    } else if (path instanceof ElementPath elementPath) {
       R result = null;
       Path newLookUpPath = null;
 
-      ElementPath elementPath = (ElementPath) path;
       List<String> nameElements = elementPath.getNameElements();
       int pathElementCount = nameElements.size();
       List<AutoRelease> locks = new ArrayList<>(pathElementCount + 1);
@@ -814,8 +811,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
             locks.add(current.readLock());
           }
 
-          if (followSymLinks && current instanceof MemorySymbolicLink) {
-            MemorySymbolicLink link = (MemorySymbolicLink) current;
+          if (followSymLinks && current instanceof MemorySymbolicLink link) {
             if (!encounteredLinks.add(link)) {
               throw new FileSystemLoopException(path.toString());
             }
@@ -854,11 +850,10 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
       try (AutoRelease lock = root.lock(lockType)) {
         return Optional.of(callback.value(root));
       }
-    } else if (path instanceof ElementPath) {
+    } else if (path instanceof ElementPath elementPath) {
       Optional<R> result = null;
       Path newLookUpPath = null;
 
-      ElementPath elementPath = (ElementPath) path;
       List<String> nameElements = elementPath.getNameElements();
       int pathElementCount = nameElements.size();
       List<AutoRelease> locks = new ArrayList<>(pathElementCount + 1);
@@ -880,8 +875,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
             locks.add(current.readLock());
           }
 
-          if (followSymLinks && current instanceof MemorySymbolicLink) {
-            MemorySymbolicLink link = (MemorySymbolicLink) current;
+          if (followSymLinks && current instanceof MemorySymbolicLink link) {
             if (!encounteredLinks.add(link)) {
               throw new FileSystemLoopException(path.toString());
             }
@@ -1167,12 +1161,10 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
         String key = MemoryFileSystem.this.lookUpTransformer.transform(fileName);
         MemoryEntry child = directory.getEntryOrException(key, abstractPath);
         try (AutoRelease lock = child.writeLock()) {
-          if (child instanceof MemoryDirectory) {
-            MemoryDirectory childDirectory = (MemoryDirectory) child;
+          if (child instanceof MemoryDirectory childDirectory) {
             childDirectory.checkEmpty(abstractPath);
           }
-          if (child instanceof MemoryFile) {
-            MemoryFile file = (MemoryFile) child;
+          if (child instanceof MemoryFile file) {
             if (file.openCount() > 0) {
               throw new FileSystemException(abstractPath.toString(), null, "file still open");
             }
@@ -1201,12 +1193,10 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
         MemoryEntry child = directory.getEntry(key);
         if (child != null) {
           try (AutoRelease lock = child.writeLock()) {
-            if (child instanceof MemoryDirectory) {
-              MemoryDirectory childDirectory = (MemoryDirectory) child;
+            if (child instanceof MemoryDirectory childDirectory) {
               childDirectory.checkEmpty(abstractPath);
             }
-            if (child instanceof MemoryFile) {
-              MemoryFile file = (MemoryFile) child;
+            if (child instanceof MemoryFile file) {
               if (file.openCount() > 0) {
                 throw new FileSystemException(abstractPath.toString(), null, "file still open");
               }
@@ -1230,8 +1220,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
   }
 
   @Override
-  @javax.annotation.PreDestroy
-  @jakarta.annotation.PreDestroy
+  @PreDestroy
   public void close() {
     // avoid throws IOException
     // https://github.com/marschall/memoryfilesystem/issues/76
@@ -1378,21 +1367,18 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
   }
 
   private MemoryEntry copyEntry(Path absoluteTargetPath, MemoryEntry sourceEntry, String targetElementName) throws IOException {
-    if (sourceEntry instanceof MemoryFile) {
-      MemoryFile sourceFile = (MemoryFile) sourceEntry;
+    if (sourceEntry instanceof MemoryFile sourceFile) {
       try (AutoRelease lock = sourceFile.readLock()) {
         EntryCreationContext context = this.newEntryCreationContext(absoluteTargetPath, NO_FILE_ATTRIBUTES);
         return new MemoryFile(targetElementName, context, sourceFile);
       }
     } else {
-      if (sourceEntry instanceof MemoryDirectory) {
-        MemoryDirectory sourceDirectory = (MemoryDirectory) sourceEntry;
+      if (sourceEntry instanceof MemoryDirectory sourceDirectory) {
         try (AutoRelease lock = sourceDirectory.readLock()) {
           EntryCreationContext context = MemoryFileSystem.this.newEntryCreationContext(absoluteTargetPath, NO_FILE_ATTRIBUTES);
           return new MemoryDirectory(targetElementName, context);
         }
-      } else if (sourceEntry instanceof MemorySymbolicLink) {
-        MemorySymbolicLink sourceLink = (MemorySymbolicLink) sourceEntry;
+      } else if (sourceEntry instanceof MemorySymbolicLink sourceLink) {
         try (AutoRelease lock = sourceLink.readLock()) {
           EntryCreationContext context = MemoryFileSystem.this.newEntryCreationContext(absoluteTargetPath, NO_FILE_ATTRIBUTES);
           return new MemorySymbolicLink(targetElementName, sourceLink.getTarget(), context);
@@ -1408,10 +1394,9 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
     // then look up the child not following symlinks
     AbstractPath parent = (AbstractPath) path.toAbsolutePath().getParent();
     return this.accessFileReading(parent, true, parentEntry -> {
-      if (!(parentEntry instanceof MemoryDirectory)) {
+      if (!(parentEntry instanceof MemoryDirectory directory)) {
         throw new FileSystemException(path.toString(), null, "parent is not a directory");
       }
-      MemoryDirectory directory = (MemoryDirectory) parentEntry;
       return MemoryFileSystem.this.withReadLockDo(directory, (AbstractPath) path.getFileName(), false, entry -> {
         if (!(entry instanceof MemorySymbolicLink)) {
           throw new NotLinkException("file is not a symbolic link");
@@ -1460,8 +1445,7 @@ class MemoryFileSystem extends FileSystem implements FileSystemContext {
         throw new FileAlreadyExistsException(targetContext.path.toString());
       }
 
-      if (targetEntry instanceof MemoryDirectory) {
-        MemoryDirectory targetDirectory = (MemoryDirectory) targetEntry;
+      if (targetEntry instanceof MemoryDirectory targetDirectory) {
         try (AutoRelease lock = targetDirectory.readLock()) {
           targetDirectory.checkEmpty(targetContext.path);
         }

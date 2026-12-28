@@ -112,9 +112,8 @@ abstract class Root extends AbstractPath {
       return createRelative(this.getMemoryFileSystem(), Collections.<String>emptyList());
     }
 
-    if (other instanceof ElementPath) {
+    if (other instanceof ElementPath otherPath) {
       // normal case
-      ElementPath otherPath = (ElementPath) other;
       return createRelative(this.getMemoryFileSystem(), otherPath.getNameElements());
     } else {
       // unknown case

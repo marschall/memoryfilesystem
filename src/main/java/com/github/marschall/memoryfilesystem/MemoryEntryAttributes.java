@@ -254,8 +254,7 @@ abstract class MemoryEntryAttributes {
         throw new UnsupportedOperationException("access mode " + unsupported + " is not supported");
       }
       for (Object attributeView : this.additionalViews.values()) {
-        if (attributeView instanceof AccessCheck) {
-          AccessCheck accessCheck = (AccessCheck) attributeView;
+        if (attributeView instanceof AccessCheck accessCheck) {
           accessCheck.checkAccess(modes);
         }
       }
@@ -269,8 +268,7 @@ abstract class MemoryEntryAttributes {
         throw new UnsupportedOperationException("access mode " + unsupported + " is not supported");
       }
       for (Object attributeView : this.additionalViews.values()) {
-        if (attributeView instanceof AccessCheck) {
-          AccessCheck accessCheck = (AccessCheck) attributeView;
+        if (attributeView instanceof AccessCheck accessCheck) {
           accessCheck.checkAccess(mode);
         }
       }
@@ -280,8 +278,7 @@ abstract class MemoryEntryAttributes {
   boolean canRead() {
     try (AutoRelease lock = this.readLock()) {
       for (Object attributeView : this.additionalViews.values()) {
-        if (attributeView instanceof AccessCheck) {
-          AccessCheck accessCheck = (AccessCheck) attributeView;
+        if (attributeView instanceof AccessCheck accessCheck) {
           if (!accessCheck.canRead()) {
             return false;
           }
@@ -507,17 +504,10 @@ abstract class MemoryEntryAttributes {
     @Override
     public void checkAccess(AccessMode mode) throws AccessDeniedException {
       switch (mode) {
-        case READ:
-          this.checkAccess(READ_DATA);
-          break;
-        case WRITE:
-          this.checkAccess(WRITE_DATA);
-          break;
-        case EXECUTE:
-          this.checkAccess(EXECUTE);
-          break;
-        default:
-          throw new UnsupportedOperationException("access mode " + mode + " is not supported");
+        case READ -> this.checkAccess(READ_DATA);
+        case WRITE -> this.checkAccess(WRITE_DATA);
+        case EXECUTE -> this.checkAccess(EXECUTE);
+        default -> throw new UnsupportedOperationException("access mode " + mode + " is not supported");
       }
     }
 
@@ -904,42 +894,30 @@ abstract class MemoryEntryAttributes {
     }
 
     private PosixFilePermission translateOwnerMode(AccessMode mode) {
-      switch (mode) {
-        case READ:
-          return PosixFilePermission.OWNER_READ;
-        case WRITE:
-          return PosixFilePermission.OWNER_WRITE;
-        case EXECUTE:
-          return PosixFilePermission.OWNER_EXECUTE;
-        default:
-          throw new UnsupportedOperationException("access mode " + mode + " is not supported");
-      }
+      return switch (mode) {
+        case READ -> PosixFilePermission.OWNER_READ;
+        case WRITE -> PosixFilePermission.OWNER_WRITE;
+        case EXECUTE -> PosixFilePermission.OWNER_EXECUTE;
+        default -> throw new UnsupportedOperationException("access mode " + mode + " is not supported");
+      };
     }
 
     private PosixFilePermission translateGroupMode(AccessMode mode) {
-      switch (mode) {
-        case READ:
-          return PosixFilePermission.GROUP_READ;
-        case WRITE:
-          return PosixFilePermission.GROUP_WRITE;
-        case EXECUTE:
-          return PosixFilePermission.GROUP_EXECUTE;
-        default:
-          throw new UnsupportedOperationException("access mode " + mode + " is not supported");
-      }
+      return switch (mode) {
+        case READ -> PosixFilePermission.GROUP_READ;
+        case WRITE -> PosixFilePermission.GROUP_WRITE;
+        case EXECUTE -> PosixFilePermission.GROUP_EXECUTE;
+        default -> throw new UnsupportedOperationException("access mode " + mode + " is not supported");
+      };
     }
 
     private PosixFilePermission translateOthersMode(AccessMode mode) {
-      switch (mode) {
-        case READ:
-          return PosixFilePermission.OTHERS_READ;
-        case WRITE:
-          return PosixFilePermission.OTHERS_WRITE;
-        case EXECUTE:
-          return PosixFilePermission.OTHERS_EXECUTE;
-        default:
-          throw new UnsupportedOperationException("access mode " + mode + " is not supported");
-      }
+      return switch (mode) {
+        case READ -> PosixFilePermission.OTHERS_READ;
+        case WRITE -> PosixFilePermission.OTHERS_WRITE;
+        case EXECUTE -> PosixFilePermission.OTHERS_EXECUTE;
+        default -> throw new UnsupportedOperationException("access mode " + mode + " is not supported");
+      };
     }
 
   }
@@ -1075,9 +1053,7 @@ abstract class MemoryEntryAttributes {
 
     @Override
     public BasicFileAttributes readAttributes() throws IOException {
-      return MemoryEntryAttributes.this.readBasicFileAttributes((lastModifiedTime, lastAccessTime, creationTime) -> {
-        return new MemoryDirectoryFileAttributes(MemoryEntryAttributes.this, lastModifiedTime, lastAccessTime, creationTime);
-      });
+      return MemoryEntryAttributes.this.readBasicFileAttributes((lastModifiedTime, lastAccessTime, creationTime) -> new MemoryDirectoryFileAttributes(MemoryEntryAttributes.this, lastModifiedTime, lastAccessTime, creationTime));
     }
 
   }

@@ -65,16 +65,12 @@ final class DefaultOpenOptions extends AbstractSet<OpenOption> {
     @Override
     public OpenOption next() {
       this.index += 1;
-      switch (this.index) {
-        case 1:
-          return CREATE;
-        case 2:
-          return TRUNCATE_EXISTING;
-        case 3:
-          return WRITE;
-        default:
-          throw new NoSuchElementException();
-      }
+      return switch (this.index) {
+        case 1 -> CREATE;
+        case 2 -> TRUNCATE_EXISTING;
+        case 3 -> WRITE;
+        default -> throw new NoSuchElementException();
+      };
     }
 
     @Override

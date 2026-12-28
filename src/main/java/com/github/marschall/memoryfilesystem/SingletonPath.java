@@ -156,8 +156,7 @@ final class SingletonPath extends ElementPath {
     if (other.isRoot()) {
       return false;
     }
-    if (other instanceof ElementPath) {
-      ElementPath otherPath = (ElementPath) other;
+    if (other instanceof ElementPath otherPath) {
       if (otherPath.getNameCount() != 1) {
         return false;
       }
@@ -190,9 +189,8 @@ final class SingletonPath extends ElementPath {
       // only support relativization against relative paths
       throw new IllegalArgumentException("can only relativize a relative path against a relative path");
     }
-    if (other instanceof ElementPath) {
+    if (other instanceof ElementPath otherPath) {
       // normal case
-      ElementPath otherPath = (ElementPath) other;
       if (otherPath.startsWith(this)) {
         if (otherPath.getNameCount() == 1) {
           return this.getMemoryFileSystem().getEmptyPath();
@@ -214,10 +212,9 @@ final class SingletonPath extends ElementPath {
     if (obj == this) {
       return true;
     }
-    if (!(obj instanceof SingletonPath)) {
+    if (!(obj instanceof SingletonPath other)) {
       return false;
     }
-    SingletonPath other = (SingletonPath) obj;
     // compareTo take memory file system key into account to ensure
     // a.compareTo(b) == 0 iff a.equals(b)
     MemoryFileSystem memoryFileSystem = this.getMemoryFileSystem();
@@ -234,8 +231,7 @@ final class SingletonPath extends ElementPath {
 
     int result = 17;
     result = 31 * result + memoryFileSystem.hashCode();
-    result = 31 * result + Arrays.hashCode(collationKey.toByteArray());
-    return result;
+    return 31 * result + Arrays.hashCode(collationKey.toByteArray());
   }
 
   @Override
