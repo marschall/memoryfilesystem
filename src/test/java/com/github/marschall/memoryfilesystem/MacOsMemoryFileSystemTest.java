@@ -15,6 +15,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.NonWritableChannelException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -22,8 +23,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.nio.file.StandardOpenOption;
-import java.text.Normalizer;
-import java.text.Normalizer.Form;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,6 +34,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 class MacOsMemoryFileSystemTest {
 
   private static final String DISPLAY_NAME = "native: {0}";
+
+  private static final String COMPOSED = "\u00C4";
+  private static final String DECOMPOSED = "A\u0308";
 
   @RegisterExtension
   final MacOsFileSystemExtension extension = new MacOsFileSystemExtension();
@@ -71,30 +73,34 @@ class MacOsMemoryFileSystemTest {
 
   }
 
+  private static boolean usesLegacyNormalization() {
+    String value = System.getProperty("jdk.nio.path.useNormalizationFormD", "false");
+    return Runtime.version().feature() < 20 || value.isEmpty() || "true".equalsIgnoreCase(value);
+  }
+
   @CompatibilityTest
   void macOsNormalization(boolean useDefault) throws IOException {
     FileSystem fileSystem = this.getFileSystem(useDefault);
-    String aUmlaut = "\u00C4";
-    Path aPath = fileSystem.getPath(aUmlaut);
-    String normalized = Normalizer.normalize(aUmlaut, Form.NFC);
-    Path nPath = fileSystem.getPath(normalized);
-
-    Path createdFile = null;
+    Path directory = Files.createTempDirectory(fileSystem.getPath("."), "normalization");
+    Path composed = directory.resolve(COMPOSED);
+    Path decomposed = directory.resolve(DECOMPOSED);
     try {
-      createdFile = Files.createFile(aPath);
-      assertEquals(1, createdFile.getFileName().toString().length());
-      assertEquals(1, createdFile.toAbsolutePath().getFileName().toString().length());
-      assertEquals(1, createdFile.toRealPath().getFileName().toString().length());
+      Files.writeString(decomposed, "content");
+      assertEquals("content", Files.readString(composed));
+      AdditionalPathAssert.assertThat(composed).isSameFileAs(decomposed);
+      assertThrows(FileAlreadyExistsException.class, () -> Files.createFile(composed));
+      String expected = usesLegacyNormalization() ? COMPOSED : DECOMPOSED;
+      AdditionalPathAssert.assertThat(directory).hasEntryNamed(expected);
+      assertEquals(expected, composed.toRealPath().getFileName().toString());
 
-      assertThat(aPath).exists();
-      assertThat(nPath).exists();
-      AdditionalPathAssert.assertThat(aPath).isSameFileAs(nPath);
-      AdditionalPathAssert.assertThat(nPath).isSameFileAs(aPath);
-      assertThat(aPath).isEqualTo(nPath);
+      Files.delete(decomposed);
+      Files.createFile(composed);
+      AdditionalPathAssert.assertThat(directory).hasEntryNamed(COMPOSED);
+      assertEquals(COMPOSED, decomposed.toRealPath().getFileName().toString());
     } finally {
-      if (createdFile != null) {
-        Files.delete(createdFile);
-      }
+      Files.deleteIfExists(decomposed);
+      Files.deleteIfExists(composed);
+      Files.delete(directory);
     }
   }
 
@@ -145,14 +151,17 @@ class MacOsMemoryFileSystemTest {
   @CompatibilityTest
   void macOsPaths(boolean useDefault) {
     FileSystem fileSystem = this.getFileSystem(useDefault);
-    String aUmlaut = "\u00C4";
-    String normalized = Normalizer.normalize(aUmlaut, Form.NFC);
-    assertEquals(1, aUmlaut.length());
-    assertEquals(1, normalized.length(), "normalized length");
-    Path aPath = fileSystem.getPath("/" + aUmlaut);
-    Path nPath = fileSystem.getPath("/" + normalized);
-    assertEquals(1, aPath.getName(0).toString().length(), "path length");
-    assertThat(aPath).isEqualTo(nPath);
+    Path composed = fileSystem.getPath("/" + COMPOSED);
+    Path decomposed = fileSystem.getPath("/" + DECOMPOSED);
+    if (usesLegacyNormalization()) {
+      assertEquals(composed, decomposed);
+      assertEquals(composed.hashCode(), decomposed.hashCode());
+      assertEquals(0, composed.compareTo(decomposed));
+    } else {
+      assertThat(composed).isNotEqualTo(decomposed);
+      assertThat(composed.compareTo(decomposed)).isNotZero();
+      assertEquals(DECOMPOSED, decomposed.getFileName().toString());
+    }
   }
 
   @CompatibilityTest

@@ -370,8 +370,12 @@ public final class MemoryFileSystemBuilder {
    *  is added as a group</li>
    *  <li>{@link PosixFileAttributeView} is added as an attribute view</li>
    *  <li>the current working directory is {@code "/Users/${user.name}"}</li>
-   *  <li>the file system is case insensitive and case case preserving</li>
-   *  <li>file names are normalized to NFC</li>
+   *  <li>file lookup ignores case and treats canonically equivalent names as the same file</li>
+   *  <li>on JDK 20 and later, file names retain their original spelling and
+   *  paths with different Unicode representations compare unequal by default.
+   *  On earlier JDKs, or if {@code jdk.nio.path.useNormalizationFormD} is
+   *  empty or {@code true}, stored names are normalized to NFC and canonically
+   *  equivalent paths compare equal</li>
    *  <li>the file file time resolution is 1ns</li>
    *  <li>{@code 0x00} is not allowed in file names</li>
    * </ul>
@@ -379,7 +383,7 @@ public final class MemoryFileSystemBuilder {
    * @return the builder
    */
   public static MemoryFileSystemBuilder newMacOs() {
-    // new JVMs use NFC instead of the native NFD
+    boolean normalize = Runtime.version().feature() < 20 || useNormalizationFormD();
     MemoryFileSystemBuilder builder = new MemoryFileSystemBuilder();
     return builder
             .addRoot(MemoryFileSystemProperties.UNIX_ROOT)
@@ -388,11 +392,16 @@ public final class MemoryFileSystemBuilder {
             .addGroup(getSystemUserName())
             .addFileAttributeView(PosixFileAttributeView.class)
             .setCurrentWorkingDirectory("/Users/" + getSystemUserName())
-            .setCollator(MemoryFileSystemProperties.caseSensitiveCollator(builder.getLocale(), true))
+            .setCollator(MemoryFileSystemProperties.caseSensitiveCollator(builder.getLocale(), normalize))
             .setLookUpTransformer(StringTransformers.caseInsensitiveMacOSJvm(builder.getLocale()))
-            .setStoreTransformer(StringTransformers.NFC)
+            .setStoreTransformer(normalize ? StringTransformers.NFC : StringTransformers.IDENTIY)
             .setSupportFileChannelOnDirectory(true)
             .addForbiddenCharacter((char) 0);
+  }
+
+  private static boolean useNormalizationFormD() {
+    String value = System.getProperty("jdk.nio.path.useNormalizationFormD");
+    return "".equals(value) || Boolean.parseBoolean(value);
   }
 
   /**
