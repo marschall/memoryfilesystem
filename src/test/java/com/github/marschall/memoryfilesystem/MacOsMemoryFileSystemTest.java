@@ -74,8 +74,12 @@ class MacOsMemoryFileSystemTest {
   }
 
   private static boolean usesLegacyNormalization() {
+    int version = Runtime.version().feature();
+    if (version < 20 || version >= 26) {
+      return version < 20;
+    }
     String value = System.getProperty("jdk.nio.path.useNormalizationFormD", "false");
-    return Runtime.version().feature() < 20 || value.isEmpty() || "true".equalsIgnoreCase(value);
+    return value.isEmpty() || "true".equalsIgnoreCase(value);
   }
 
   @CompatibilityTest
